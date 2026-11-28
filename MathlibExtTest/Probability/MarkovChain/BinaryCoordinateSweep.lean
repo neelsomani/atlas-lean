@@ -104,6 +104,80 @@ private theorem word_eta (x : Fin 2 → Bool) : word (x 0) (x 1) = x := by
   funext i
   fin_cases i <;> rfl
 
+private abbrev TwoBitFiber := {i : Fin 2 // i ≠ (0 : Fin 2)} → Bool
+
+private abbrev TwoBitSwitches :=
+  (k : Fin ([0] : List (Fin 2)).length) →
+    ({i : Fin 2 // i ≠ ([0] : List (Fin 2))[k]} → Bool) → Equiv.Perm Bool
+
+private def twoBitTableAtZero : TwoBitSwitches ≃ (TwoBitFiber → Equiv.Perm Bool) :=
+  let u : Unique (Fin ([0] : List (Fin 2)).length) := inferInstanceAs (Unique (Fin 1))
+  @Equiv.piUnique _ u (fun k ↦
+    ({i : Fin 2 // i ≠ ([0] : List (Fin 2))[k]} → Bool) → Equiv.Perm Bool)
+
+private def twoBitSplit : (Fin 2 → Bool) ≃ Σ _ : TwoBitFiber, Bool :=
+  (Equiv.funSplitAt (0 : Fin 2) Bool).trans
+    ((Equiv.prodComm _ _).trans (Equiv.sigmaEquivProd _ _).symm)
+
+private abbrev twoFiberHom := Equiv.Perm.sigmaCongrRightHom (fun _ : TwoBitFiber ↦ Bool)
+
+private def highFiberSwitch (y : TwoBitFiber) : Equiv.Perm Bool :=
+  if y ⟨1, by decide⟩ then Equiv.swap false true else 1
+
+private def highFiberSwap : Equiv.Perm (Fin 2 → Bool) :=
+  Equiv.swap (word false true) (word true true)
+
+private theorem high_fiber_realization :
+    twoBitSplit.symm.permCongr (twoFiberHom highFiberSwitch) = highFiberSwap := by
+  apply Equiv.ext
+  intro x
+  rw [← word_eta x]
+  cases x 0 <;> cases x 1 <;> funext i <;> fin_cases i <;> decide +kernel
+
+-- There are two off-coordinate words and two switches on each, so there are four tables.
+private theorem two_fiber_card : Fintype.card (TwoBitFiber → Equiv.Perm Bool) = 4 := by
+  rw [Fintype.card_fun, Fintype.card_fun, Fintype.card_perm, Fintype.card_bool,
+    Fintype.card_subtype_compl (fun i : Fin 2 ↦ i = 0), Fintype.card_subtype_eq, Fintype.card_fin]
+  rfl
+
+-- Exactly one table swaps the two words with second bit true and fixes the other fiber.
+example : sweepLaw ([0] : List (Fin 2)) highFiberSwap = (4 : ℝ≥0∞)⁻¹ := by
+  let t := twoBitTableAtZero.symm highFiberSwitch
+  have ht : t 0 = highFiberSwitch := twoBitTableAtZero.apply_symm_apply _
+  rw [sweepLaw_apply, tsum_eq_single t]
+  · rw [ite_eq_left (by
+      change highFiberSwap = twoBitSplit.symm.permCongr (twoFiberHom (t 0))
+      rw [ht, high_fiber_realization]), Fintype.card_congr twoBitTableAtZero, two_fiber_card]
+    rfl
+  · intro s hs
+    apply ite_eq_right
+    intro he
+    apply hs
+    apply twoBitTableAtZero.injective
+    change s 0 = t 0
+    apply (Equiv.Perm.sigmaCongrRightHom_injective : Function.Injective twoFiberHom)
+    apply (twoBitSplit.symm.permCongr).injective
+    change highFiberSwap = twoBitSplit.symm.permCongr (twoFiberHom (s 0)) at he
+    rw [← he, ht, high_fiber_realization]
+
+-- The singleton theorem gives the same mass, now by counting the subgroup and its preimage.
+example : sweepLaw ([0] : List (Fin 2)) highFiberSwap = (4 : ℝ≥0∞)⁻¹ := by
+  let g : twoFiberHom.range := ⟨twoFiberHom highFiberSwitch, ⟨highFiberSwitch, rfl⟩⟩
+  rw [sweepLaw_singleton 2 0]
+  change ((PMF.uniformFintype ↥twoFiberHom.range).map
+    (fun q ↦ twoBitSplit.symm.permCongr q.val)) highFiberSwap = _
+  rw [PMF.map_apply, tsum_eq_single g]
+  · rw [ite_eq_left high_fiber_realization.symm, PMF.uniformFintype_apply,
+      Equiv.Perm.sigmaCongrRightHom.card_range, two_fiber_card]
+    rfl
+  · intro q hq
+    apply ite_eq_right
+    intro he
+    apply hq
+    apply Subtype.ext
+    apply (twoBitSplit.symm.permCongr).injective
+    exact he.symm.trans high_fiber_realization.symm
+
 example : cycle ∈ (sweepLaw ([0, 1] : List (Fin 2))).support := by
   rw [PMF.mem_support_iff, sweepLaw_apply, Ne, tsum_eq_zero_iff, not_forall]
   refine ⟨fun k y ↦ if y ⟨([0, 1] : List (Fin 2))[k] + 1, ?_⟩ then
