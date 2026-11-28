@@ -8,27 +8,24 @@ LICENSE file in the root directory of this source tree.
 
 module
 
-import Domains.Economics.Finance.PortfolioDiversification
+import MathlibExt.Probability.Statistics.UncorrelatedMeanVariance
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.LinearAlgebra.Matrix.Notation
 import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 
 /-!
-# Tests for portfolio diversification
+# Tests for weighted-sum variance and variance of uncorrelated means
 
-On four equally likely outcomes, two centered returns of variances `1` and `4` are
-uncorrelated. Their equal-weight portfolio has variance `5/4`; after padding with
-zero returns its variance tends to zero. Replacing the second return by twice the
-first gives correlated returns; signed weights `-1, 2` give portfolio variance `9`,
-not the diagonal-only value `17`.
+On four equally likely outcomes, two centered random variables of variances `1` and `4` are
+uncorrelated. Their mean has variance `5/4`; after padding with zero terms the variance of the
+mean tends to zero. Replacing the second variable by twice the first gives correlated variables;
+signed weights `-1, 2` give a weighted sum of variance `9`, not the diagonal-only value `17`.
 -/
 
 open Filter Finset Matrix MeasureTheory ProbabilityTheory
 open scoped BigOperators ENNReal Topology
 
-namespace MathlibExtTest.Economics.Finance.PortfolioDiversification
-
-open MathlibExt.Economics.Finance.PortfolioReturn (portfolio_variance_and_diversification)
+namespace MathlibExtTest.Probability.Statistics.UncorrelatedMeanVariance
 
 private noncomputable def uniformFour : Measure (Fin 4) := (1 / (4 : ℝ≥0∞)) • Measure.count
 
@@ -116,7 +113,7 @@ example : signedWeights ⬝ᵥ
 example : signedWeights ⬝ᵥ
     (MathlibExt.Probability.Finance.PortfolioVariance.covMatrix uniformFour correlatedReturns *ᵥ
       signedWeights) = 9 :=
-  ((portfolio_variance_and_diversification (μ := uniformFour)).1 2 (by decide)
+  ((variance_weighted_sum_and_uncorrelated_mean (μ := uniformFour)).1 2 (by decide)
     correlatedReturns (fun _ => MemLp.of_discrete) signedWeights).symm.trans signed_variance
 
 -- Exercise the exact formula as well as the bound and limit on the uncorrelated model.
@@ -128,7 +125,7 @@ example : V 2 = 5 / 4 ∧ (∀ n, 0 < n → V n ≤ (2 : ℝ) ^ 2 / n) ∧ Tends
   have hbound (i : ℕ) : Var[returns i; uniformFour] ≤ (2 : ℝ) ^ 2 := by
     by_cases hi : i = 0 <;> by_cases hi' : i = 1 <;>
       norm_num [returns, hi, hi', var_x, var_y, variance_zero]
-  obtain ⟨hn, hlim⟩ := (portfolio_variance_and_diversification (μ := uniformFour)).2
+  obtain ⟨hn, hlim⟩ := (variance_weighted_sum_and_uncorrelated_mean (μ := uniformFour)).2
     returns 2 (fun _ => MemLp.of_discrete) hcov hbound
   refine ⟨?_, fun n hp => (hn n hp).2, hlim⟩
   have h₂ := (hn 2 (by decide)).1
@@ -136,4 +133,4 @@ example : V 2 = 5 / 4 ∧ (∀ n, 0 < n → V n ≤ (2 : ℝ) ^ 2 / n) ∧ Tends
   norm_num [Finset.sum_range_succ, returns, var_x, var_y] at h₂
   exact h₂
 
-end MathlibExtTest.Economics.Finance.PortfolioDiversification
+end MathlibExtTest.Probability.Statistics.UncorrelatedMeanVariance

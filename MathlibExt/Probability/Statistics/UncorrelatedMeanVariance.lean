@@ -12,13 +12,14 @@ public import MathlibExt.Probability.Statistics.CovarianceMatrix
 import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
-# Portfolio variance and diversification across uncorrelated assets
+# Weighted-sum variance and variance of uncorrelated means
 
-On a probability space, the variance of a weighted sum of `n ≥ 1` square-integrable returns is
-`wᵀ Σ w`, with no restriction on the real weights. For a sequence of square-integrable returns
-whose distinct pairs have zero covariance and whose variances are bounded above by a common
-`σ²`, the variance of the equal-weight portfolio of its first `n ≥ 1` assets is the sum of their
-variances divided by `n²`. It is at most `σ²/n` and tends to zero.
+On a probability space, the variance of a weighted sum of `n ≥ 1` square-integrable real random
+variables is `wᵀ Σ w`, with no restriction on the real weights. For a sequence of square-integrable
+real random variables whose distinct pairs have zero covariance and whose variances are bounded
+above by a common `σ²`, the variance of the mean of its first `n ≥ 1` terms is the sum of their
+variances divided by `n²`. It is at most `σ²/n` and tends to zero. Applied to asset returns
+satisfying these hypotheses, this gives the diversification limit for equal-weight portfolios.
 
 ## References
 
@@ -31,27 +32,30 @@ variances divided by `n²`. It is at most `σ²/n` and tends to zero.
 
 public section
 
-open Filter Finset Matrix MeasureTheory ProbabilityTheory
+open Filter Finset Matrix MeasureTheory
 open scoped BigOperators Topology
 
-namespace MathlibExt.Economics.Finance.PortfolioReturn
+namespace ProbabilityTheory
 
 open MathlibExt.Probability.Finance.PortfolioVariance
   (covMatrix portfolio_variance_eq_dotProduct_mulVec)
 
-/-- **Portfolio variance and diversification across uncorrelated assets.** Under a probability
-measure `μ`, for every `n ≥ 1` and every `L²(μ)` family `R : Fin n → Ω → ℝ`, the variance of
-`∑ i, w i * R i` is `wᵀ Σ w`, where `Σ i j = cov[R i, R j; μ]` and the real weights `w` are
-arbitrary. If a sequence `R : ℕ → Ω → ℝ` is square-integrable in each coordinate, has zero
-covariance between every two distinct indices, and satisfies `Var[R i; μ] ≤ σ²` for all `i`
-for some fixed real `σ`, then the variance `V n` of the equal-weight sum of its first `n` returns
-is `(∑ i < n, Var[R i; μ]) / n² ≤ σ²/n` for `n ≥ 1`, and `V n → 0` as `n → ∞`.
-The sequence starts at index zero; its `n = 0` term uses the empty sum (zero) and Lean's
-`1 / 0 = 0` convention. Neither independence nor equality of the individual variances is required.
+/-- **Weighted-sum variance and variance of uncorrelated means.** Under a probability measure `μ`,
+for every `n ≥ 1` and every `L²(μ)` family `R : Fin n → Ω → ℝ`, the variance of `∑ i, w i * R i`
+is `wᵀ Σ w`, where `Σ i j = cov[R i, R j; μ]` and the real weights `w` are arbitrary. If a
+sequence `R : ℕ → Ω → ℝ` is square-integrable in each coordinate, has zero covariance between
+any two distinct indices, and satisfies `Var[R i; μ] ≤ σ²` for all `i` for some fixed real `σ`,
+then the variance `V n` of the mean of its first `n` terms is `(∑ i < n, Var[R i; μ]) / n²`.
+For `n ≥ 1` this variance is at most `σ²/n`, and `V n → 0` as `n → ∞`. The equality and bound
+are stated for `n ≥ 1`; the sequence starts at index zero and the `n = 0` term uses the empty
+sum (zero) and Lean's `1 / 0 = 0` convention. Neither independence nor equality of the
+individual variances is required.
 
-See Sanjiv Ranjan Das, *Portfolio Optimization*, § “Diversification of a portfolio”, first three
-displayed equations. The uniform bound and limit are derived for the uncorrelated case. -/
-theorem portfolio_variance_and_diversification {Ω : Type*} [MeasurableSpace Ω]
+Applied to asset returns, this gives the variance formula and diversification limit for an
+equal-weight portfolio. See Sanjiv Ranjan Das, *Portfolio Optimization*, § “Diversification of a
+portfolio”, first three displayed equations. The bound and limit are derived for the uncorrelated
+case. -/
+theorem variance_weighted_sum_and_uncorrelated_mean {Ω : Type*} [MeasurableSpace Ω]
     {μ : Measure Ω} [IsProbabilityMeasure μ] :
     (∀ (n : ℕ), 0 < n → ∀ (R : Fin n → Ω → ℝ), (∀ i, MemLp (R i) 2 μ) → ∀ w : Fin n → ℝ,
       Var[fun ω => ∑ i, w i * R i ω; μ] = w ⬝ᵥ (covMatrix μ R *ᵥ w)) ∧
@@ -90,4 +94,4 @@ theorem portfolio_variance_and_diversification {Ω : Type*} [MeasurableSpace Ω]
   · exact Eventually.of_forall fun n => variance_nonneg _ _
   · filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn using hbound n hn
 
-end MathlibExt.Economics.Finance.PortfolioReturn
+end ProbabilityTheory
