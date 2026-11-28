@@ -65,9 +65,10 @@ Sequences 28 (2025), Article 25.3.7, Section 1. -/
 public def restrictedCombinationCount (Q : Finset ℕ) (n k : ℕ) : ℕ :=
   (restrictedCombinations Q n k).card
 
-/-- **Weighted enumeration of restricted combinations.** Summing a weight depending only on
-subset size over all subsets of `{1, …, n}` avoiding the differences in `Q` is the same as
-weighting the restricted combination counts by size. -/
+/-- **Weighted enumeration of restricted combinations.** Let `R` be a semiring and `w : ℕ → R`
+a weight on subset sizes. Summing `w s.card` over all subsets `s` of `{1, …, n}` avoiding the
+differences in `Q` is the same as summing the restricted combination counts multiplied by their
+corresponding weights in `R`. -/
 public theorem sum_restrictedCombinationCount_mul {R : Type*} [Semiring R]
     (Q : Finset ℕ) (n : ℕ) (w : ℕ → R) :
     (∑ k ∈ Finset.range (n + 1), (restrictedCombinationCount Q n k : R) * w k) =
