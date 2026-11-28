@@ -23,9 +23,14 @@ Pareto optimality.
 ## References
 
 * James Schummer and Rakesh V. Vohra, "Mechanism Design without Money", in *Algorithmic Game
-  Theory*, Cambridge University Press, 2007, Chapter 10, §10.2, p. 245 and footnote 4. We use an
-  arbitrary closed real interval rather than the unit interval and take Pareto improvement to
-  require a weak improvement for everyone and a strict improvement for at least one voter.
+  Theory*, Cambridge University Press, 2007, Chapter 10, §10.2, p. 245 and footnote 4. The
+  authors call each preference "a weak order" and describe an "(n-tuple) of preferences" in
+  the rule's domain $R^n$. Footnote 4 identifies strict preference as "the strict (asymmetric)
+  part" of the weak order. The condition on p. 245 compares $x \ne p_i$ with
+  $\lambda x + (1 - \lambda)p_i$ for $0 \le \lambda < 1$, so it imposes no strict comparison
+  between points on opposite sides. We use an arbitrary closed real interval rather than the
+  unit interval and take Pareto improvement to require a weak improvement for everyone and a
+  strict improvement for at least one voter.
 -/
 
 @[expose] public section
@@ -74,21 +79,28 @@ abbrev Rule (V : Type*) [Finite V] (a b : ℝ) := (V → OrdinalSinglePeaked a b
 
 namespace Rule
 
-variable {V : Type*}
+variable {V : Type*} [Finite V]
+
+/-- **Rules and their outcome functions.** For a finite voter type `V`, identify rules on
+`[a, b]` with functions taking a profile of ordinal single-peaked preferences on that interval
+to a point of the interval. The inverse builds the rule choosing the given outcome at each
+profile. -/
+def equivFun : Rule V a b ≃ ((V → OrdinalSinglePeaked a b) → Set.Icc a b) :=
+  Equiv.refl _
 
 /-- **Strategy-proofness on the single-peaked domain.** For a finite electorate `V`, at any true
 profile `P`, no voter `i` strictly prefers the result of a profile `Q` that agrees with `P` off `i`,
 according to `P i`. Both profiles are on the ordinal single-peaked domain on `[a, b]`; tied
 outcomes are not a profitable deviation. With no voters the condition is vacuous. See Schummer
 and Vohra, §10.2, p. 245. -/
-def IsStrategyProof [Finite V] (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) : Prop :=
+def IsStrategyProof (f : Rule V a b) : Prop :=
   ∀ (P : V → OrdinalSinglePeaked a b) (i : V) (Q : V → OrdinalSinglePeaked a b),
     Set.EqOn P Q {i}ᶜ → ¬ (P i).order.lt (f P) (f Q)
 
 /-- **Common-peak unanimity.** For a finite electorate `V`, at every profile on `[a, b]` and
 for every point `p` of the interval, if each voter has peak `p`, the rule chooses `p`. With no
 voters the premise holds for every `p` (Schummer and Vohra, §10.2, p. 245). -/
-def IsUnanimous [Finite V] (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) : Prop :=
+def IsUnanimous (f : Rule V a b) : Prop :=
   ∀ P p, (∀ i, (P i).peak = p) → f P = p
 
 /-- **Pareto optimality on the single-peaked domain.** For a finite electorate `V`, at every
@@ -96,17 +108,16 @@ profile on `[a, b]` there is no alternative in the interval that all voters weak
 chosen point and that at least one voter strictly prefers. With no voters there is no strict
 improver. This is the weak-for-all, strict-for-some improvement convention for the rule property
 discussed by Schummer and Vohra, §10.2, p. 245. -/
-def IsParetoOptimal [Finite V] (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) : Prop :=
+def IsParetoOptimal (f : Rule V a b) : Prop :=
   ∀ (P : V → OrdinalSinglePeaked a b),
     ¬ ∃ y, (∀ i, (P i).order.le (f P) y) ∧ (∃ i, (P i).order.lt (f P) y)
 
 /-- **Strategy-proofness as weak dominance.** For a finite electorate on `[a, b]`, a rule
 is strategy-proof exactly when each voter weakly prefers the truthful outcome to every outcome
 obtainable by changing only that voter's report, under that voter's true preference. -/
-theorem isStrategyProof_iff_weakly_prefers_truth [Finite V]
-    (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) :
-    IsStrategyProof f ↔ ∀ (P : V → OrdinalSinglePeaked a b) (i : V) Q,
-      (∀ j, j ≠ i → P j = Q j) → (P i).order.le (f Q) (f P) := by
+theorem isStrategyProof_iff_weakly_prefers_truth (f : Rule V a b) :
+    f.IsStrategyProof ↔ ∀ (P : V → OrdinalSinglePeaked a b) (i : V) Q,
+      (∀ j, j ≠ i → P j = Q j) → (P i).order.le (equivFun f Q) (equivFun f P) := by
   constructor
   · intro hf P i Q hEq
     rcases (P i).total.total (f Q) (f P) with hle | hle
@@ -121,19 +132,18 @@ theorem isStrategyProof_iff_weakly_prefers_truth [Finite V]
 /-- **Unanimity via the set of reported peaks.** For a finite electorate on `[a, b]`, a rule
 is unanimous exactly when it chooses `p` whenever the set of reported peaks is contained in
 `{p}`. This includes an empty set of reported peaks. -/
-theorem isUnanimous_iff_range_peak_subset [Finite V]
-    (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) :
-    IsUnanimous f ↔ ∀ (P : V → OrdinalSinglePeaked a b) p,
-      Set.range (fun i => (P i).peak) ⊆ {p} → f P = p := by
-  simp only [IsUnanimous, Set.range_subset_iff, Set.mem_singleton_iff]
+theorem isUnanimous_iff_range_peak_subset (f : Rule V a b) :
+    f.IsUnanimous ↔ ∀ (P : V → OrdinalSinglePeaked a b) p,
+      Set.range (fun i => (P i).peak) ⊆ {p} → equivFun f P = p := by
+  simp only [IsUnanimous, Set.range_subset_iff, Set.mem_singleton_iff, equivFun,
+    Equiv.refl_apply]
 
 /-- **Pareto optimality via indifference.** For a finite electorate on `[a, b]`, a rule is
 Pareto optimal exactly when any alternative that everyone weakly prefers to the outcome is
 also weakly dispreferred to it by everyone, so everyone is indifferent. -/
-theorem isParetoOptimal_iff_indifferent [Finite V]
-    (f : (V → OrdinalSinglePeaked a b) → Set.Icc a b) :
-    IsParetoOptimal f ↔ ∀ (P : V → OrdinalSinglePeaked a b) y,
-      (∀ i, (P i).order.le (f P) y) → ∀ i, (P i).order.le y (f P) := by
+theorem isParetoOptimal_iff_indifferent (f : Rule V a b) :
+    f.IsParetoOptimal ↔ ∀ (P : V → OrdinalSinglePeaked a b) y,
+      (∀ i, (P i).order.le (equivFun f P) y) → ∀ i, (P i).order.le y (equivFun f P) := by
   constructor
   · intro hf P y hweak i
     by_contra hnle

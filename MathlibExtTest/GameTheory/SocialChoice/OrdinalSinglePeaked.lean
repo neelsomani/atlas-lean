@@ -71,10 +71,15 @@ example : ¬ ∃ P : OrdinalSinglePeaked (-1) 1, P.peak = middle ∧ P.order.le 
   have hs := P.lt_of_lt_of_le_peak h (by rw [hp])
   exact ((P.order.lt_iff_le_not_ge _ _).mp hs).2 hflat
 
+private def asRule {V : Type*} [Finite V]
+    (f : (V → OrdinalSinglePeaked (-1) 1) → Interval) : OrdinalSinglePeaked.Rule V (-1) 1 :=
+  equivFun.symm f
+
 private def peakRule (P : Unit → OrdinalSinglePeaked (-1) 1) : Interval := (P ()).peak
 
-example : IsUnanimous peakRule := by
+example : (asRule peakRule).IsUnanimous := by
   apply (isUnanimous_iff_range_peak_subset _).mpr
+  simp only [asRule, Equiv.apply_symm_apply]
   intro P p h
   exact Set.mem_singleton_iff.mp (h (Set.mem_range_self ()))
 
@@ -85,14 +90,16 @@ private theorem weakly_prefers_peak (P : OrdinalSinglePeaked (-1) 1) (x : Interv
   · exact P.order.le_refl _
   · exact ((P.order.lt_iff_le_not_ge _ _).mp (P.lt_peak h)).1
 
-example : IsStrategyProof peakRule := by
+example : (asRule peakRule).IsStrategyProof := by
   apply (isStrategyProof_iff_weakly_prefers_truth _).mpr
+  simp only [asRule, Equiv.apply_symm_apply]
   intro P i Q _
   cases i
   exact weakly_prefers_peak (P ()) (Q ()).peak
 
-example : IsParetoOptimal peakRule := by
+example : (asRule peakRule).IsParetoOptimal := by
   apply (isParetoOptimal_iff_indifferent _).mpr
+  simp only [asRule, Equiv.apply_symm_apply]
   intro P y _ i
   cases i
   rcases lt_trichotomy y (P ()).peak with h | rfl | h
@@ -105,7 +112,7 @@ private noncomputable def reversedRule (P : Unit → OrdinalSinglePeaked (-1) 1)
   if (P ()).order.lt right middle then right else middle
 
 -- Misreporting a right-end peak with true peak at zero improves the outcome.
-example : ¬ IsStrategyProof reversedRule := by
+example : ¬ (asRule reversedRule).IsStrategyProof := by
   intro h
   let P : Unit → OrdinalSinglePeaked (-1) 1 := fun _ => distancePreference middle
   let Q : Unit → OrdinalSinglePeaked (-1) 1 := fun _ => distancePreference right
@@ -124,7 +131,7 @@ example : ¬ IsStrategyProof reversedRule := by
   have hP : reversedRule P = right := ite_eq_left htrue
   have hQ : reversedRule Q = middle := ite_eq_right hfalse
   have hle := (isStrategyProof_iff_weakly_prefers_truth _).mp h P () Q hoff
-  rw [hP, hQ] at hle
+  rw [asRule, Equiv.apply_symm_apply, hP, hQ] at hle
   exact (((P ()).order.lt_iff_le_not_ge _ _).mp htrue).2 hle
 
 private def splitProfile (i : Fin 2) : OrdinalSinglePeaked (-1) 1 :=
@@ -133,8 +140,9 @@ private def splitProfile (i : Fin 2) : OrdinalSinglePeaked (-1) 1 :=
 private def voterZeroPeak (P : Fin 2 → OrdinalSinglePeaked (-1) 1) : Interval := (P 0).peak
 
 -- For voter 0 the truthful outcome is best; for voter 1, agreement at voter 0 is essential.
-example : IsStrategyProof voterZeroPeak := by
+example : (asRule voterZeroPeak).IsStrategyProof := by
   apply (isStrategyProof_iff_weakly_prefers_truth _).mpr
+  simp only [asRule, Equiv.apply_symm_apply]
   intro P i Q hEq
   by_cases hi : i = 0
   · subst i
@@ -170,7 +178,7 @@ example :
     norm_num [distanceProfile, middle, right]
 
 -- Only the second voter strictly prefers the right endpoint, but that suffices for a Pareto gain.
-example : ¬ IsParetoOptimal (V := Fin 2) (fun _ => left) := by
+example : ¬ (asRule (V := Fin 2) (fun _ => left)).IsParetoOptimal := by
   intro h
   have hweak : ∀ i : Fin 2, (splitProfile i).order.le left right := by
     intro i
@@ -185,11 +193,13 @@ example : ¬ IsParetoOptimal (V := Fin 2) (fun _ => left) := by
     rw [splitProfile, ite_eq_right (by decide : (1 : Fin 2) ≠ 0), distancePreference,
       SinglePeakedProfile.toOrdinalSinglePeaked_lt_iff_sub_pos]
     norm_num [distanceProfile, left, right]
+  have hindiff := (isParetoOptimal_iff_indifferent _).mp h
+  simp only [asRule, Equiv.apply_symm_apply] at hindiff
   exact (((splitProfile 1).order.lt_iff_le_not_ge _ _).mp hstrict).2
-    ((isParetoOptimal_iff_indifferent _).mp h splitProfile right hweak 1)
+    (hindiff splitProfile right hweak 1)
 
-example (f : (Empty → OrdinalSinglePeaked (-1) 1) → Interval) :
-    IsStrategyProof f ∧ IsParetoOptimal f := by
+example (f : OrdinalSinglePeaked.Rule Empty (-1) 1) :
+    f.IsStrategyProof ∧ f.IsParetoOptimal := by
   refine ⟨(isStrategyProof_iff_weakly_prefers_truth _).mpr ?_,
     (isParetoOptimal_iff_indifferent _).mpr ?_⟩
   · intro _ i
@@ -197,10 +207,12 @@ example (f : (Empty → OrdinalSinglePeaked (-1) 1) → Interval) :
   · intro _ _ _ i
     exact i.elim
 
-example : ¬ IsUnanimous (V := Empty) (fun _ => right) := by
+example : ¬ (asRule (V := Empty) (fun _ => right)).IsUnanimous := by
   intro h
+  have hunan := (isUnanimous_iff_range_peak_subset _).mp h
+  simp only [asRule, Equiv.apply_symm_apply] at hunan
   apply right_ne_middle
-  apply (isUnanimous_iff_range_peak_subset _).mp h (fun i => i.elim) middle
+  apply hunan (fun i => i.elim) middle
   rintro _ ⟨i, _⟩
   exact i.elim
 
