@@ -74,6 +74,14 @@ open scoped Classical in
 private theorem repeated_hits : (repeated.filter (· ∈ pair)).card = 3 := by
   simp [repeated, pair]
 
+private def repeatedMisses : Multiset ℕ := 2 ::ₘ 2 ::ₘ 2 ::ₘ 0 ::ₘ 0
+
+private theorem repeatedMisses_card : repeatedMisses.card = 4 := by decide
+
+open scoped Classical in
+private theorem repeatedMisses_hits : (repeatedMisses.filter (· ∈ pair)).card = 1 := by
+  simp [repeatedMisses, pair, Multiset.filter_singleton]
+
 example : (oneRange pair).IsEpsilonNet points (1 / 2) ({0} : Multiset ℕ) := by
   apply (Hypergraph.isEpsilonNet_iff _ _ _ _).2
   refine ⟨by decide, Set.Subset.rfl, by norm_num [Set.mem_Icc], ?_, ?_⟩
@@ -139,6 +147,47 @@ example : ¬ (oneRange pair).IsEpsilonSample points (1 / 8) repeated := by
   have hpair := h pair pair_mem_ranges
   rw [mass_pair, repeated_hits, repeated_card] at hpair
   norm_num [Set.mem_Icc] at hpair
+
+-- The empirical fraction is 1/4, below the true mass 1/2.
+example : (oneRange pair).IsEpsilonSample points (1 / 4) repeatedMisses := by
+  apply (Hypergraph.isEpsilonSample_iff _ _ _ _).2
+  refine ⟨by decide, Set.Subset.rfl, by norm_num [Set.mem_Icc], by decide, ?_, ?_⟩
+  · intro a ha
+    simp only [repeatedMisses, Multiset.mem_cons, Multiset.notMem_zero, or_false] at ha
+    rcases ha with rfl | rfl | rfl | rfl <;> decide
+  · intro r hr
+    rw [oneRange_pair] at hr
+    obtain rfl := Set.mem_singleton_iff.mp hr
+    rw [mass_pair, repeatedMisses_hits, repeatedMisses_card]
+    norm_num [Set.mem_Icc]
+
+example : ¬ (oneRange pair).IsEpsilonSample points (1 / 8) repeatedMisses := by
+  rw [Hypergraph.isEpsilonSample_iff]
+  rintro ⟨_, _, _, _, _, h⟩
+  have hpair := h pair pair_mem_ranges
+  rw [mass_pair, repeatedMisses_hits, repeatedMisses_card] at hpair
+  norm_num [Set.mem_Icc] at hpair
+
+open scoped Classical in
+-- The singleton's empirical fraction is zero, so only the support check fails at ε = 1.
+example :
+    let C : Multiset ℕ := {4}
+    (∀ r ∈ (oneRange pair).edgeSet,
+      |Hypergraph.rangeMass points r - ((C.filter (· ∈ r)).card : ℝ) / C.card| ≤ 1) ∧
+        ¬ (oneRange pair).IsEpsilonSample points 1 C := by
+  dsimp only
+  constructor
+  · intro r hr
+    rw [oneRange_pair] at hr
+    obtain rfl := Set.mem_singleton_iff.mp hr
+    have hits : (({4} : Multiset ℕ).filter (· ∈ pair)).card = 0 := by simp [pair]
+    have total : ({4} : Multiset ℕ).card = 1 := Multiset.card_singleton _
+    rw [mass_pair, hits, total]
+    norm_num
+  · rw [Hypergraph.isEpsilonSample_iff]
+    rintro ⟨_, _, _, _, hs, _⟩
+    have h4 : 4 ∈ points := hs 4 (by simp)
+    exact (by decide : 4 ∉ points) h4
 
 example : ¬ (oneRange pair).IsEpsilonSample points 1 0 := by
   rw [Hypergraph.isEpsilonSample_iff]
