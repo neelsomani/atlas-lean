@@ -57,24 +57,24 @@ example : posConvolution spikedExp (step (1 : ℂ)) scalarMul volume 0 = 0 := by
 private noncomputable def damp (r : ℂ) (f : ℝ → ℂ) (t : ℝ) : ℂ :=
   Complex.exp (r * (t : ℂ)) * f t
 
-private theorem damp_spikedExp :
-    damp (-2) spikedExp =ᵐ[volume.restrict (Ioi 0)]
-      (fun t : ℝ ↦ Complex.exp (-(3 : ℂ) * (t : ℂ))) := by
+private theorem damp_spikedExp {s : ℂ} :
+    damp (-s) spikedExp =ᵐ[volume.restrict (Ioi 0)]
+      (fun t : ℝ ↦ Complex.exp (-(s + 1) * (t : ℂ))) := by
   filter_upwards [ae_restrict_mem measurableSet_Ioi,
     ae_mono Measure.restrict_le_self ((volume : Measure ℝ).ae_ne (1 : ℝ))] with t ht h1
   rw [damp, spikedExp_eq (mem_Ioi.mp ht).le h1, ← Complex.exp_add]
   congr 1
   ring
 
-private theorem damp_step :
-    damp (-2) (step (1 : ℂ)) =ᵐ[volume.restrict (Ioi 0)]
-      (fun t : ℝ ↦ Complex.exp (-(2 : ℂ) * (t : ℂ))) := by
+private theorem damp_step {s : ℂ} :
+    damp (-s) (step (1 : ℂ)) =ᵐ[volume.restrict (Ioi 0)]
+      (fun t : ℝ ↦ Complex.exp (-s * (t : ℂ))) := by
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
   simp [damp, step, (mem_Ioi.mp ht).le]
 
-private theorem damp_scalar_convolution :
-    damp (-2) (posConvolution spikedExp (step (1 : ℂ)) scalarMul volume) =ᵐ[volume.restrict (Ioi 0)]
-      (fun t : ℝ ↦ Complex.exp (-(2 : ℂ) * (t : ℂ)) - Complex.exp (-(3 : ℂ) * (t : ℂ))) := by
+private theorem damp_scalar_convolution {s : ℂ} :
+    damp (-s) (posConvolution spikedExp (step (1 : ℂ)) scalarMul volume) =ᵐ[volume.restrict (Ioi 0)]
+      (fun t : ℝ ↦ Complex.exp (-s * (t : ℂ)) - Complex.exp (-(s + 1) * (t : ℂ))) := by
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
   rw [damp, scalar_convolution_pos ht, mul_sub, mul_one, ← Complex.exp_add]
   congr 2
@@ -99,16 +99,21 @@ example :
   have v3 : (∫ t : ℝ in Ioi 0, Complex.exp (-(3 : ℂ) * (t : ℂ))) = 1 / 3 := by
     rw [integral_exp_mul_complex_Ioi h3]
     simp
-  refine ⟨i3.congr damp_spikedExp.symm, i2.congr damp_step.symm,
-    (i2.sub i3).congr damp_scalar_convolution.symm,
-    (integral_congr_ae damp_spikedExp).trans v3, (integral_congr_ae damp_step).trans v2, ?_⟩
-  rw [integral_congr_ae damp_scalar_convolution, integral_sub i2 i3, v2, v3]
+  have h23 : (2 : ℂ) + 1 = 3 := by norm_num
+  have hkernel := damp_spikedExp (s := 2)
+  have hconv := damp_scalar_convolution (s := 2)
+  rw [h23] at hkernel hconv
+  refine ⟨i3.congr hkernel.symm, i2.congr damp_step.symm,
+    (i2.sub i3).congr hconv.symm,
+    (integral_congr_ae hkernel).trans v3, (integral_congr_ae damp_step).trans v2, ?_⟩
+  rw [integral_congr_ae hconv, integral_sub i2 i3, v2, v3]
   norm_num
 
 -- Client: an exceptional point inside the positive ray need not meet the growth bound.
-example : LaplaceConvergent spikedExp 2 ∧ LaplaceConvergent (step (1 : ℂ)) 2 ∧
-    HasLaplace (posConvolution spikedExp (step (1 : ℂ)) scalarMul volume) 2
-      (laplace spikedExp 2 * laplace (step (1 : ℂ)) 2) := by
+private theorem scalar_hasLaplace {s : ℂ} (hs : 0 < s.re) :
+    LaplaceConvergent spikedExp s ∧ LaplaceConvergent (step (1 : ℂ)) s ∧
+    HasLaplace (posConvolution spikedExp (step (1 : ℂ)) scalarMul volume) s
+      (laplace spikedExp s * laplace (step (1 : ℂ)) s) := by
   have hcont : Continuous (fun t : ℝ ↦ Complex.exp (-(t : ℂ))) := by fun_prop
   have hloc : LocallyIntegrable spikedExp volume := by
     refine (hcont.locallyIntegrable.indicator (measurableSet_Ici (a := (0 : ℝ)))).congr ?_
@@ -125,8 +130,39 @@ example : LaplaceConvergent spikedExp 2 ∧ LaplaceConvergent (step (1 : ℂ)) 2
   simpa only [scalarMul, lsmul_apply, smul_eq_mul] using
     hasLaplace_posConvolution (lsmul ℂ ℂ) hloc hstep
       (fun t ht ↦ by simp [spikedExp, Function.update_of_ne (by linarith : t ≠ 1), not_le.mpr ht])
-      (fun t ht ↦ indicator_of_notMem (notMem_Ici.mpr ht) _) zero_le_one hbound
-      (show (0 : ℝ) < (2 : ℂ).re by norm_num)
+      (fun t ht ↦ indicator_of_notMem (notMem_Ici.mpr ht) _) zero_le_one hbound hs
+
+example : LaplaceConvergent spikedExp 2 ∧ LaplaceConvergent (step (1 : ℂ)) 2 ∧
+    HasLaplace (posConvolution spikedExp (step (1 : ℂ)) scalarMul volume) 2
+      (laplace spikedExp 2 * laplace (step (1 : ℂ)) 2) :=
+  scalar_hasLaplace (by norm_num)
+
+-- At s = 1 + i, direct integration of 1 - exp(-t) gives
+-- 1 / (1 + i) - 1 / (2 + i) = (1 - i) / 2 - (2 - i) / 5 = (1 - 3i) / 10.
+-- The nonzero imaginary part distinguishes s from its conjugate and its real part.
+example :
+    let s : ℂ := 1 + Complex.I
+    let y := posConvolution spikedExp (step (1 : ℂ)) scalarMul volume
+    (∫ t in Ioi 0, damp (-s) spikedExp t) = 1 / (2 + Complex.I) ∧
+    (∫ t in Ioi 0, damp (-s) (step (1 : ℂ)) t) = 1 / (1 + Complex.I) ∧
+    (∫ t in Ioi 0, damp (-s) y t) = (1 - 3 * Complex.I) / 10 ∧
+    HasLaplace y s (laplace spikedExp s * laplace (step (1 : ℂ)) s) := by
+  intro s y
+  have hs : 0 < s.re := by norm_num [s, Complex.add_re]
+  have hs₁ : 0 < (s + 1).re := by norm_num [s, Complex.add_re]
+  have hintegral (z : ℂ) (hz : 0 < z.re) :
+      (∫ t : ℝ in Ioi 0, Complex.exp (-z * (t : ℂ))) = 1 / z := by
+    rw [integral_exp_mul_complex_Ioi (a := -z) (by simpa using neg_neg_of_pos hz)]
+    simp
+  have hz : s + 1 = 2 + Complex.I := by dsimp only [s]; ring
+  refine ⟨(integral_congr_ae damp_spikedExp).trans ((hintegral _ hs₁).trans (by rw [hz])),
+    (integral_congr_ae damp_step).trans (hintegral _ hs), ?_, (scalar_hasLaplace hs).2.2⟩
+  have h₁ := integrableOn_exp_mul_complex_Ioi (a := -s) (by simpa using neg_neg_of_pos hs) 0
+  have h₂ := integrableOn_exp_mul_complex_Ioi (a := -(s + 1)) (by simpa using neg_neg_of_pos hs₁) 0
+  rw [integral_congr_ae damp_scalar_convolution, integral_sub h₁ h₂, hintegral _ hs, hintegral _ hs₁]
+  apply Complex.ext <;>
+    norm_num [s, Complex.div_re, Complex.div_im, Complex.normSq_apply, Complex.add_re,
+      Complex.add_im, Complex.sub_re, Complex.sub_im, Complex.mul_re, Complex.mul_im]
 
 private noncomputable def matVec : Matrix (Fin 2) (Fin 1) ℂ →L[ℂ]
     (Fin 1 → ℂ) →L[ℂ] (Fin 2 → ℂ) :=
