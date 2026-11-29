@@ -223,6 +223,21 @@ example : @decide (([()].map noLetters.stateAction).prod =
       simp [SynchronousAutomaton.stateAction_apply]
     | cons a _ => exact nomatch a
 
+-- States 0, 1, and 2 are p, q, and r. Only q reaches a missing step on the second letter.
+private def delayedDisagreement : SynchronousAutomaton (Fin 3) Unit where
+  step s _ := match s.val with
+    | 0 => some (0, ())
+    | 1 => some (2, ())
+    | _ => none
+
+example : delayedDisagreement.runOut 0 [()] = some [()] ∧
+    delayedDisagreement.runOut 1 [()] = some [()] := by
+  simp [SynchronousAutomaton.runOut_cons, delayedDisagreement]
+
+example : delayedDisagreement.runOut 0 [(), ()] = some [(), ()] ∧
+    delayedDisagreement.runOut 1 [(), ()] = none := by
+  simp [SynchronousAutomaton.runOut_cons, delayedDisagreement]
+
 -- Run the public solver as well as checking the expected answers independently above.
 
 /-- info: false -/
@@ -236,5 +251,9 @@ example : @decide (([()].map noLetters.stateAction).prod =
 /-- info: true -/
 #guard_msgs in
 #eval @decide _ (noLetters.decideWordProblem [()] [])
+
+/-- info: false -/
+#guard_msgs in
+#eval @decide _ (delayedDisagreement.decideWordProblem [0] [1])
 
 end Cslib.Automata
