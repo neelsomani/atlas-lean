@@ -49,14 +49,16 @@ private theorem p_norm : φ.stateSeminorm p = 1 := by
   rw [PositiveLinearMap.stateSeminorm_apply, quadratic]
   simp [p]
 
+private theorem n_norm : φ.stateSeminorm n = 0 := by
+  rw [PositiveLinearMap.stateSeminorm_apply, quadratic]
+  simp [n]
+
 -- The second row of the first column contributes to the seminorm; the second column does not.
 example : φ.stateSeminorm b ^ 2 = 4 ∧ n ≠ 0 ∧ φ.stateSeminorm n = 0 := by
-  refine ⟨b_sq, ?_, ?_⟩
-  · intro h
-    have he := congrArg (fun M : Mat ↦ M 0 1) h
-    simp [n] at he
-  · rw [PositiveLinearMap.stateSeminorm_apply, quadratic]
-    simp [n]
+  refine ⟨b_sq, ?_, n_norm⟩
+  intro h
+  have he := congrArg (fun M : Mat ↦ M 0 1) h
+  simp [n] at he
 
 -- This vector state is normalized; trace against the first-coordinate projection gives it too.
 example : φ 1 = 1 ∧ ∀ M, φ M = star (Pi.single (0 : Fin 2) (1 : ℂ)) ⬝ᵥ
@@ -147,12 +149,15 @@ example : φ.stateSeminorm (StarAlgHom.ofId ℂ Mat (3 : ℂ)) = 3 ∧
     ← map_star (StarAlgHom.ofId ℂ Mat), ← map_mul (StarAlgHom.ofId ℂ Mat), h]
   norm_num [Complex.mul_re, Complex.mul_im, h9]
 
--- On the unit, the GNS representation acts as the identity at the unit vector.
+-- The first columns of `b` and `n` have norms two and zero, respectively.
+-- The same unit GNS vector must realize both values, distinguishing `star a * a` from `a * star a`.
 open scoped Matrix.Norms.L2Operator in
-example : ∃ ξ : φ.GNS, ‖ξ‖ = 1 ∧ φ.stateSeminorm 1 = ‖φ.gnsStarAlgHom 1 ξ‖ := by
-  obtain ⟨ξ, hξ, -, -⟩ := φ.exists_gns_cyclic_vector φ_one
-  refine ⟨ξ, hξ, ?_⟩
-  rw [PositiveLinearMap.stateSeminorm_apply, star_one, one_mul, φ_one, map_one]
-  simpa using hξ.symm
+example : ∃ ξ : φ.GNS, ‖ξ‖ = 1 ∧ ‖φ.gnsStarAlgHom b ξ‖ = 2 ∧ ‖φ.gnsStarAlgHom n ξ‖ = 0 := by
+  obtain ⟨ξ, hξ, hnorm⟩ := φ.exists_stateSeminorm_eq_gns_norm φ_one
+  have hb : φ.stateSeminorm b = 2 := by
+    apply (sq_eq_sq₀ (apply_nonneg _ _) (by norm_num)).mp
+    rw [b_sq]
+    norm_num
+  exact ⟨ξ, hξ, (hnorm b).symm.trans hb, (hnorm n).symm.trans n_norm⟩
 
 end StateDependentNormTest
