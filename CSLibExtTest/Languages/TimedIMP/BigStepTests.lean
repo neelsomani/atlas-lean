@@ -45,6 +45,16 @@ example :
 example (s : String → Int) : BigStep (.seq .skip .skip) s 2 s :=
   .seq (.skip s) (.skip s)
 
+-- From x = 0 and y = -7, the second assignment reads the new x = 2, so y becomes 3, not 1.
+example :
+    ∃ t, BigStep (.seq (.assign "x" (.const 2)) (.assign "y" (.add (.var "x") (.const 1))))
+      (stateWithX 0) 2 t ∧ t "x" = 2 ∧ t "y" = 3 := by
+  let middle := Function.update (stateWithX 0) "x" (2 : Int)
+  have first : BigStep (.assign "x" (.const 2)) (stateWithX 0) 1 middle := by
+    simpa only [AExp.eval_const] using BigStep.assign (stateWithX 0) "x" (AExp.const 2)
+  refine ⟨_, BigStep.seq first (BigStep.assign middle "y" (.add (.var "x") (.const 1))), ?_⟩
+  simp [middle]
+
 -- Only the selected branch runs. Each conditional adds one unit to its branch time.
 example (s : String → Int) : BigStep (.ite (.truth true) .skip (.seq .skip .skip)) s 2 s :=
   .iteTrue (by simp) (.skip s)
