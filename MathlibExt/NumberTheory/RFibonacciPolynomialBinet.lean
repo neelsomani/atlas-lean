@@ -23,9 +23,10 @@ into pairwise distinct linear factors, its roots give a formula for every term `
 Lagrange interpolation gives the initial moments and the root equation gives their recurrence.
 This argument works in arbitrary characteristic and allows a simple zero root.
 Over a field of characteristic zero, if `1 ≤ r` and the characteristic polynomial instead
-has one double root and `r - 1` distinct simple roots, first-order Hermite interpolation gives
-its double-root contribution. The factorization hypothesis includes the case of a double root at
-zero, and the proof uses no division by that root.
+splits with one double root and `r - 1` distinct simple roots, first-order Hermite interpolation
+gives the Binet formula for every `U_(n+1)`. This factorization is the hypothesis, not the
+paper's particular choice of parameters. It includes a double root at zero, since the formula
+uses no division by that root.
 
 ## References
 
@@ -238,8 +239,11 @@ U^{(r)}_{n+1}(x, y) = \frac{\alpha^{n+r-1}}{\tilde P(\alpha)}
 \sum_{k=1}^{r-1} \frac{\beta_k^{n+1}}{(r+1)\beta_k - r x}.
 $$
 
-The paper's hypothesis $y = -\frac{1}{r}\bigl(\frac{rx}{r+1}\bigr)^{r+1}$ (which makes
-$\alpha = rx/(r+1)$ the double zero) is replaced by the factorization it yields.
+The hypothesis is the split factorization above, with one double root and all other roots simple.
+The formula is not restricted to the paper's choice $y = -\frac{1}{r}(\frac{rx}{r+1})^{r+1}$,
+$\alpha = rx/(r+1)$. For example, when $r = 2$, $x = 1$ and $y = 0$, the factorization is
+$t^2(t - 1)$ with double root $0$, whereas the paper's specialization gives $y = -4/27$ and
+$\alpha = 2/3$.
 
 Source: Abbad and Belbachir, *The r-Fibonacci Polynomial and Its Companion
 Sequences Linked with Some Classical Sequences*, INTEGERS 25 (2025),
